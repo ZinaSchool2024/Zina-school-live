@@ -74,7 +74,15 @@ document.getElementById('loginButton').addEventListener('click', async () => {
 
  document.getElementById('login').classList.add('hidden');
  document.getElementById('dashboard').classList.remove('hidden');
- document.getElementById('user').textContent = data.user.email;
+ const {data: profile, error: profileError} = await db
+  .from('profiles')
+  .select('role')
+  .eq('email', data.user.email)
+  .single();
+
+document.getElementById('user').textContent =
+  data.user.email + ' | Nafasi: ' +
+  (profileError ? 'Haijathibitishwa' : profile.role);
 });
 
 document.getElementById('logoutButton').addEventListener('click', async () => {
