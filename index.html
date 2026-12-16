@@ -52,7 +52,13 @@ const SUPABASE_URL = 'https://ofblyfchsumjfwifjksw.supabase.co/rest/v1/';
 const SUPABASE_KEY = 'sb_publishable_SBY_5StXRh1CeJzTWMbhyQ_g_1DuGDk';
 
 const db = createClient(SUPABASE_URL, SUPABASE_KEY);
-
+db.auth.onAuthStateChange((event, session) => {
+  if (session && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) {
+    document.getElementById('login').classList.add('hidden');
+    document.getElementById('dashboard').classList.remove('hidden');
+    document.getElementById('user').textContent = session.user.email;
+  }
+});
 document.getElementById('loginButton').addEventListener('click', async () => {
  const email = document.getElementById('email').value.trim();
  const password = document.getElementById('password').value;
