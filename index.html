@@ -197,7 +197,9 @@ document.getElementById('logoutButton')
  message.textContent = 'Umetoka kwenye mfumo.';
 
 });
- document.getElementById("teachersBtn").addEventListener("click", async () => {
+document.addEventListener("click", async (event) => {
+  if (event.target.id !== "teachersBtn") return;
+
   const { data, error } = await supabase
     .from("profiles")
     .select("email, role")
@@ -209,9 +211,10 @@ document.getElementById('logoutButton')
   }
 
   alert("Walimu waliosajiliwa:\n" +
-    data.map((teacher, index) => (index + 1) + ". " + teacher.email).join("\n"));
+    data.map((teacher, index) =>
+      (index + 1) + ". " + teacher.email
+    ).join("\n"));
 });
-
 </script>
 
 </body>
