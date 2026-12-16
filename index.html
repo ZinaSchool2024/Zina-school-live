@@ -263,6 +263,56 @@ document.addEventListener("click", async (event) => {
   document.getElementById("teacherEmail").value = "";
   document.getElementById("teacherPhone").value = "";
 });
+ const editBtn = document.createElement("button");
+editBtn.textContent = "HARIRI MWALIMU";
+document.querySelector(".menu").appendChild(editBtn);
+
+editBtn.addEventListener("click", async () => {
+  const { data, error } = await db
+    .from("teachers")
+    .select("id, full_name, email, phone")
+    .order("full_name");
+
+  if (error) {
+    alert(error.message);
+    return;
+  }
+
+  const list = data.map((t, i) => (i + 1) + ". " + t.full_name).join("\n");
+  const choice = prompt("Chagua namba ya mwalimu:\n" + list);
+  if (!choice) return;
+
+  const t = data[Number(choice) - 1];
+  if (!t) {
+    alert("Namba si sahihi.");
+    return;
+  }
+
+  const name = prompt("Jina kamili:", t.full_name);
+  if (name === null || !name.trim()) return;
+
+  const email = prompt("Barua pepe:", t.email || "");
+  if (email === null) return;
+
+  const phone = prompt("Namba ya simu:", t.phone || "");
+  if (phone === null) return;
+
+  const { error: updateError } = await db
+    .from("teachers")
+    .update({
+      full_name: name.trim(),
+      email: email.trim() || null,
+      phone: phone.trim() || null
+    })
+    .eq("id", t.id);
+
+  if (updateError) {
+    alert("Imeshindikana: " + updateError.message);
+    return;
+  }
+
+  alert("Taarifa za mwalimu zimehaririwa!");
+});
 </script>
 
 </body>
