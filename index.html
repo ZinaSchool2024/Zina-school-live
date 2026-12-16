@@ -103,7 +103,7 @@ if (recovery.includes('type=recovery')) {
     const {error} = await db.auth.updateUser({password});
 
     if (error) {
-      msg.textContent = 'Imeshindikana. Jaribu tena.';
+      msg.textContent = 'msg.textContent = 'Hitilafu: ' + error.message;.';
     } else {
       msg.textContent = 'Password imebadilishwa. Sasa unaweza kuingia.';
     }
