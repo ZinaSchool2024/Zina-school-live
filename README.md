@@ -48,8 +48,8 @@ button{background:#123b65;color:white;border:0;font-size:16px}
 import { createClient } from
 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
-const SUPABASE_URL = 'WEKA_PROJECT_URL_HAPA';
-const SUPABASE_KEY = 'WEKA_PUBLISHABLE_KEY_HAPA';
+const SUPABASE_URL = 'https://ofblyfchsumjfwifjksw.supabase.co/rest/v1/';
+const SUPABASE_KEY = 'sb_publishable_SBY_5StXRh1CeJzTWMbhyQ_g_1DuGDk';
 
 const db = createClient(SUPABASE_URL, SUPABASE_KEY);
 
