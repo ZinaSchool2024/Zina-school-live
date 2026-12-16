@@ -94,6 +94,21 @@ placeholder="Password">
 <button>Mahudhurio ya Walimu</button>
 <button id="teachersBtn">Usimamizi wa Walimu</button>
 <button>Ripoti za Shule</button>
+ <button type="button" onclick="document.getElementById('teacherForm').style.display='block'">
+  Ongeza Mwalimu
+</button>
+
+<div id="teacherForm" style="display:none; background:white; padding:15px;">
+  <h3>SAJILI MWALIMU</h3>
+
+  <input id="teacherName" type="text" placeholder="Jina kamili" required>
+
+  <input id="teacherEmail" type="email" placeholder="Barua pepe (si lazima)">
+
+  <input id="teacherPhone" type="tel" placeholder="Namba ya simu">
+
+  <button type="button" id="saveTeacherBtn">HIFADHI MWALIMU</button>
+   </div>
 </div>
 
 <button id="logoutButton">TOKA KWENYE MFUMO</button>
