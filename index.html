@@ -76,6 +76,39 @@ document.getElementById('logoutButton').addEventListener('click', async () => {
  document.getElementById('dashboard').classList.add('hidden');
  document.getElementById('login').classList.remove('hidden');
 });
+ const recovery = window.location.hash;
+
+if (recovery.includes('type=recovery')) {
+  document.getElementById('login').classList.add('hidden');
+
+  const box = document.createElement('div');
+  box.className = 'card';
+  box.innerHTML = `
+    <h3>Weka Password Mpya</h3>
+    <input id="newPassword" type="password" placeholder="Password mpya">
+    <button id="savePassword">HIFADHI PASSWORD</button>
+    <p id="resetMessage"></p>
+  `;
+  document.querySelector('main').appendChild(box);
+
+  document.getElementById('savePassword').addEventListener('click', async () => {
+    const password = document.getElementById('newPassword').value;
+    const msg = document.getElementById('resetMessage');
+
+    if (password.length < 8) {
+      msg.textContent = 'Password iwe na herufi au namba zisizopungua 8.';
+      return;
+    }
+
+    const {error} = await db.auth.updateUser({password});
+
+    if (error) {
+      msg.textContent = 'Imeshindikana. Jaribu tena.';
+    } else {
+      msg.textContent = 'Password imebadilishwa. Sasa unaweza kuingia.';
+    }
+  });
+}
 </script>
 </body>
 </html>
