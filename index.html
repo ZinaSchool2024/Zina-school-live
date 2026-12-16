@@ -63,6 +63,7 @@ document.getElementById('loginButton').addEventListener('click', async () => {
  const email = document.getElementById('email').value.trim();
  const password = document.getElementById('password').value;
  const msg = document.getElementById('message');
+  msg.textContent='Kitufekimefanya kazi';
  msg.textContent = 'Inaingia...';
 
  const {data,error} = await db.auth.signInWithPassword({email,password});
