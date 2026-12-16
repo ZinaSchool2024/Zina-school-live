@@ -197,6 +197,20 @@ document.getElementById('logoutButton')
  message.textContent = 'Umetoka kwenye mfumo.';
 
 });
+ document.getElementById("teachersBtn").addEventListener("click", async () => {
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("email, role")
+    .eq("role", "teacher");
+
+  if (error) {
+    alert("Imeshindikana kupata walimu: " + error.message);
+    return;
+  }
+
+  alert("Walimu waliosajiliwa:\n" +
+    data.map((teacher, index) => (index + 1) + ". " + teacher.email).join("\n"));
+});
 
 </script>
 
