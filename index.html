@@ -201,18 +201,24 @@ document.addEventListener("click", async (event) => {
   if (event.target.id !== "teachersBtn") return;
 
   const { data, error } = await db
-    .from("profiles")
-    .select("email, role")
-    .eq("role", "teacher");
+    .from("teachers")
+    .select("full_name, email")
+    .order("full_name");
 
   if (error) {
     alert("Imeshindikana kupata walimu: " + error.message);
     return;
   }
 
+  if (!data || data.length === 0) {
+    alert("Hakuna walimu waliosajiliwa.");
+    return;
+  }
+
   alert("Walimu waliosajiliwa:\n" +
     data.map((teacher, index) =>
-      (index + 1) + ". " + teacher.email
+      (index + 1) + ". " + teacher.full_name +
+      (teacher.email ? " - " + teacher.email : "")
     ).join("\n"));
 });
 </script>
