@@ -200,7 +200,7 @@ document.getElementById('logoutButton')
 document.addEventListener("click", async (event) => {
   if (event.target.id !== "teachersBtn") return;
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("profiles")
     .select("email, role")
     .eq("role", "teacher");
