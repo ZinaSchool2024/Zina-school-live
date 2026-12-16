@@ -1,1 +1,203 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZINA SCHOOL LIVE</title>
 
+<style>
+*{box-sizing:border-box}
+body{
+ font-family:Arial,sans-serif;
+ margin:0;
+ background:#eef2f7;
+ color:#183153;
+}
+header{
+ background:#123b65;
+ color:white;
+ text-align:center;
+ padding:22px 10px;
+}
+main{
+ max-width:850px;
+ margin:20px auto;
+ padding:12px;
+}
+.card{
+ background:white;
+ padding:20px;
+ border-radius:12px;
+ margin-bottom:15px;
+ box-shadow:0 2px 8px #ddd;
+}
+input,button{
+ width:100%;
+ padding:13px;
+ margin:8px 0;
+ border-radius:7px;
+ font-size:16px;
+}
+input{border:1px solid #bbb}
+button{
+ background:#123b65;
+ color:white;
+ border:0;
+ cursor:pointer;
+}
+.menu button{background:#176b87}
+.hidden{display:none}
+#message{color:#b00020}
+.small{font-size:13px;color:#555}
+</style>
+</head>
+
+<body>
+
+<header>
+<h2>ZINA SCHOOL LIVE</h2>
+<p>ZINA PRIMARY SCHOOL</p>
+<p>Bariadi Mji - Simiyu</p>
+</header>
+
+<main>
+
+<div class="card" id="login">
+<h3>Ingia kwenye mfumo</h3>
+
+<input id="email" type="email"
+placeholder="Barua pepe">
+
+<input id="password" type="password"
+placeholder="Password">
+
+<button id="loginButton">INGIA</button>
+
+<p id="message"></p>
+</div>
+
+<div class="card hidden" id="dashboard">
+
+<h3>Karibu ZINA SCHOOL LIVE</h3>
+<p id="user"></p>
+<p id="role"></p>
+
+<h4>HUDUMA ZA SHULE</h4>
+
+<div class="menu">
+<button>Maazimio</button>
+<button>Maandalio</button>
+<button>Shajara za Walimu</button>
+<button>Class Journal</button>
+<button>Scheme of Work</button>
+<button>Record of Work</button>
+<button>Mahudhurio ya Walimu</button>
+<button>Ripoti za Shule</button>
+</div>
+
+<button id="logoutButton">TOKA KWENYE MFUMO</button>
+</div>
+
+</main>
+
+<script type="module">
+
+import { createClient } from
+'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+/* WEKA TAARIFA ZAKO HALISI HAPA */
+
+const SUPABASE_URL = 'WEKA_PROJECT_URL_YAKO';
+const SUPABASE_KEY = 'WEKA_PUBLISHABLE_KEY_YAKO';
+
+/* MUUNGANISHO WA DATABASE */
+
+const db = createClient(
+ SUPABASE_URL,
+ SUPABASE_KEY
+);
+
+const login = document.getElementById('login');
+const dashboard = document.getElementById('dashboard');
+const message = document.getElementById('message');
+
+async function showDashboard(user){
+
+ login.classList.add('hidden');
+ dashboard.classList.remove('hidden');
+
+ document.getElementById('user').textContent =
+ 'Mtumiaji: ' + user.email;
+
+ const roleText = document.getElementById('role');
+ roleText.textContent = 'Nafasi: Inatafutwa...';
+
+ const {data,error} = await db
+  .from('profiles')
+  .select('role')
+  .eq('email', user.email)
+  .single();
+
+ if(error){
+  roleText.textContent =
+   'Nafasi: Haijathibitishwa. ' + error.message;
+ }else{
+  roleText.textContent = 'Nafasi: ' + data.role;
+ }
+}
+
+/* KUINGIA */
+
+document.getElementById('loginButton')
+.addEventListener('click', async () => {
+
+ const email = document.getElementById('email').value.trim();
+ const password = document.getElementById('password').value;
+
+ if(!email || !password){
+  message.textContent = 'Jaza barua pepe na password.';
+  return;
+ }
+
+ message.textContent = 'Inaingia...';
+
+ const {data,error} = await db.auth.signInWithPassword({
+  email: email,
+  password: password
+ });
+
+ if(error){
+  message.textContent = 'Hitilafu: ' + error.message;
+  return;
+ }
+
+ await showDashboard(data.user);
+});
+
+/* KUANGALIA SESSION ILIYOPO */
+
+const {data:sessionData} = await db.auth.getSession();
+
+if(sessionData.session){
+ await showDashboard(sessionData.session.user);
+}
+
+/* KUTOKA */
+
+document.getElementById('logoutButton')
+.addEventListener('click', async () => {
+
+ await db.auth.signOut();
+
+ dashboard.classList.add('hidden');
+ login.classList.remove('hidden');
+
+ document.getElementById('password').value = '';
+ message.textContent = 'Umetoka kwenye mfumo.';
+
+});
+
+</script>
+
+</body>
+</html>
