@@ -236,6 +236,33 @@ document.addEventListener("click", async (event) => {
       (teacher.email ? " - " + teacher.email : "")
     ).join("\n"));
 });
+ document.getElementById("saveTeacherBtn").addEventListener("click", async () => {
+  const fullName = document.getElementById("teacherName").value.trim();
+  const email = document.getElementById("teacherEmail").value.trim();
+  const phone = document.getElementById("teacherPhone").value.trim();
+
+  if (!fullName) {
+    alert("Tafadhali jaza jina la mwalimu.");
+    return;
+  }
+
+  const { error } = await db.from("teachers").insert({
+    full_name: fullName,
+    email: email || null,
+    phone: phone || null
+  });
+
+  if (error) {
+    alert("Imeshindikana kuhifadhi: " + error.message);
+    return;
+  }
+
+  alert("Mwalimu amehifadhiwa kikamilifu!");
+
+  document.getElementById("teacherName").value = "";
+  document.getElementById("teacherEmail").value = "";
+  document.getElementById("teacherPhone").value = "";
+});
 </script>
 
 </body>
