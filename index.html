@@ -1,4 +1,4 @@
- <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="sw">
 <head>
 <meta charset="UTF-8">
@@ -105,7 +105,7 @@ async function login(){
  const {data,error}=await db.auth.signInWithPassword({email,password});
  if(error){$('loginMsg').textContent='Imeshindikana kuingia. Hakiki barua pepe na nenosiri.';return;}
  currentUser=data.user;
- const {data:profile,error:pError}=await db.from('profiles').select('email, role').eq('id',currentUser.id).maybeSingle();
+ const {data:profile,error:pError}=await db.from('profiles').select('email, role, full_name').eq('id',currentUser.id).maybeSingle();
  if(pError || !profile){
    await db.auth.signOut(); currentUser=null;
    $('loginMsg').textContent='Akaunti imeingia lakini taarifa ya nafasi haijapatikana kwenye jedwali profiles. Msimamizi ahakiki usanidi wa akaunti.';
@@ -215,23 +215,47 @@ async function teachersPage(){
  const f=$('teacherForm');f.onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(f));const {error}=await db.from('zsl_teachers').insert(v);if(error){message('Haikuongezwa: '+error.message);return;}message('Taarifa ya mwalimu imeongezwa.');teachersPage();};
 }
 async function reviewPage(){
- $('pageContent').innerHTML='<p class="muted">Taarifa zilizowasilishwa na walimu zitaonekana hapa kwa ukaguzi.</p><div id="reviewList">Inapakia taarifa...</div>';
+ $('pageContent').innerHTML='<p class="muted">Fungua kila kazi ili uikague. Baada ya kuidhinisha, tia saini na muhuri wa mfumo kisha hifadhi kwenye ripoti.</p><div id="reviewList">Inapakia taarifa...</div><h3>RIPOTI ZA KAZI ZILIZOKAGULIWA</h3><div id="reportList">Inapakia ripoti...</div>';
  const tables=[['Andalio la somo','zsl_lesson_plans'],['Azimio la somo','zsl_schemes_of_work'],['Mahudhurio','zsl_teacher_attendance']];
- let out='';
+ const cache={}; let out='';
  for(const [label,table] of tables){
   const {data,error}=await db.from(table).select('*').order('created_at',{ascending:false}).limit(30);
   out+=`<h4>${label}</h4>`;
   if(error){out+=`<div class="item">Imeshindikana kupakia: ${esc(error.message)}</div>`;continue;}
-  out+=(data||[]).map(r=>`<div class="item"><strong>${esc(r.teacher_name||r.full_name||'Mwalimu')} — ${esc(r.status||r.attendance_status||'')}</strong><div class="muted">${esc(r.created_at||'')}</div><div>${esc(r.topic||r.subject||r.class_name||'')}</div>${r.file_path?'<button type="button" data-file="'+esc(r.file_path)+'">FUNGUA NYARAKA ILIYOPAKIWA</button>':''}${table!=='zsl_teacher_attendance'?`<textarea id="comment-${esc(table)}-${esc(r.id)}" placeholder="Maoni ya Mkuu wa Shule"></textarea><select id="decision-${esc(table)}-${esc(r.id)}"><option value="reviewed">Imekaguliwa</option><option value="approved">Imeidhinishwa</option><option value="correction">Rudisha kwa marekebisho</option></select><button data-review="${esc(table)}" data-id="${esc(r.id)}">HIFADHI UKAGUZI</button>`:''}</div>`).join('')||'<div class="item">Hakuna taarifa bado.</div>';
+  (data||[]).forEach(r=>cache[table+':'+r.id]=r);
+  out+=(data||[]).map(r=>`<div class="item"><strong>${esc(r.teacher_name||'Mwalimu')} — ${esc(r.subject||r.attendance_status||r.status||'')}</strong><div class="muted">${esc(r.created_at||'')}</div><div>${esc(r.class_name||r.lesson_date||r.attendance_date||'')}</div><button type="button" data-open-record="${esc(table)}" data-id="${esc(r.id)}">FUNGUA NA KAGUA</button></div>`).join('')||'<div class="item">Hakuna taarifa bado.</div>';
  }
  $('reviewList').innerHTML=out;
- $('reviewList').querySelectorAll('button[data-file]').forEach(b=>b.onclick=async()=>{const {data,error}=await db.storage.from('zsl-submissions').createSignedUrl(b.dataset.file,300);if(error){message('Imeshindikana kufungua faili: '+error.message);return;}window.open(data.signedUrl,'_blank');});
- $('reviewList').querySelectorAll('button[data-review]').forEach(b=>b.onclick=async()=>{
-  const table=b.dataset.review,id=b.dataset.id;
-  const comment=$(`comment-${table}-${id}`).value, decision=$(`decision-${table}-${id}`).value;
-  const {error}=await db.from('zsl_reviews').insert({table_name:table,record_id:id,reviewer_id:currentUser.id,comment,decision});
-  if(error){message('Ukaguzi haujahifadhiwa: '+error.message);return;}message('Ukaguzi umehifadhiwa.');
- });
+ $('reviewList').querySelectorAll('button[data-open-record]').forEach(b=>b.onclick=()=>openReviewRecord(b.dataset.openRecord,b.dataset.id,cache));
+ const {data:reviews,error:rErr}=await db.from('zsl_reviews').select('*').order('created_at',{ascending:false}).limit(100);
+ $('reportList').innerHTML=rErr?`<div class="item">Ripoti hazijapakiwa: ${esc(rErr.message)}</div>`:(reviews||[]).map(r=>`<div class="item"><strong>${esc(r.table_name)} #${esc(r.record_id)} — ${esc(r.decision)}</strong><div>${esc(r.comment||'Hakuna maoni')}</div><div class="muted">Saini: ${esc(r.signature_name||'Haipo')} | Muhuri: ${r.stamp_applied?'Umewekwa':'Haujawekwa'} | ${esc(r.signed_at||r.created_at||'')}</div><div class="tag">Ripoti ya ukaguzi</div></div>`).join('')||'<div class="item">Bado hakuna ripoti zilizohifadhiwa.</div>';
+}
+function openReviewRecord(table,id,cache){
+ const r=cache[table+':'+id]; if(!r)return;
+ const labels={school_name:'Jina la shule',teacher_name:'Jina la mwalimu',subject:'Somo',class_name:'Darasa',lesson_date:'Tarehe',duration:'Muda',term:'Muhula',academic_year:'Mwaka',main_competence:'Umahiri Mkuu',specific_competence:'Umahiri Mahususi',main_activity:'Shughuli Mkuu',specific_activity:'Shughuli Mahususi',teaching_aids:'Zana za ufundishaji na ujifunzaji',reference_material:'Rejea',teacher_comments:'Maoni ya mwalimu',registered_boys:'Waliosajiliwa wavulana',registered_girls:'Waliosajiliwa wasichana',registered_total:'Waliosajiliwa jumla',present_boys:'Waliohudhuria wavulana',present_girls:'Waliohudhuria wasichana',present_total:'Waliohudhuria jumla',attendance_date:'Tarehe ya mahudhurio',attendance_status:'Hali ya mahudhurio',notes:'Maelezo'};
+ let detail='';
+ for(const [k,v] of Object.entries(r)){
+  if(['id','teacher_id','file_path','learning_process','created_at','status'].includes(k)||v===null||v==='')continue;
+  detail+=`<div class="item"><strong>${esc(labels[k]||k.replaceAll('_',' '))}</strong>${esc(typeof v==='object'?JSON.stringify(v):v)}</div>`;
+ }
+ if(Array.isArray(r.learning_process)){
+  detail+='<h4>MCHAKATO WA UJIFUNZAJI NA UFUNDISHAJI</h4>';
+  detail+=r.learning_process.map(x=>`<div class="item"><strong>${esc(x.hatua||'')}</strong><div>Muda: ${esc(x.muda||'')}</div><div>Ufundishaji: ${esc(x.shughuli_za_ufundishaji||'')}</div><div>Ujifunzaji: ${esc(x.shughuli_za_ujifunzaji||'')}</div><div>Vigezo vya upimaji: ${esc(x.vigezo_vya_upimaji||'')}</div></div>`).join('');
+ }
+ $('pageContent').innerHTML=`<button class="secondary" id="backToReview">← Rudi kwenye orodha</button><h3>${table==='zsl_lesson_plans'?'ANDALIO LA SOMO':table==='zsl_schemes_of_work'?'AZIMIO LA SOMO':'MAHUDHURIO'}</h3><div class="item"><strong>Hali ya kazi</strong>${esc(r.status||'Imewasilishwa')}</div>${detail}${r.file_path?'<button type="button" id="openUploadedFile">FUNGUA FAILI LILILOPAKIWA</button>':''}${table!=='zsl_teacher_attendance'?`<h4>UKAGUZI WA MKUU WA SHULE</h4><label>Maoni ya Mkuu wa Shule</label><textarea id="headComment" placeholder="Andika maoni ya ukaguzi"></textarea><label>Uamuzi</label><select id="headDecision"><option value="reviewed">Imekaguliwa</option><option value="approved">Imeidhinishwa</option><option value="correction">Rudisha kwa marekebisho</option></select><label><input id="systemSign" type="checkbox" style="width:auto"> Nimesaini kwa saini ya mfumo</label><label><input id="systemStamp" type="checkbox" style="width:auto"> Nimeweka muhuri wa mfumo</label><div class="item" id="systemSeal" style="text-align:center;border:3px double #123b65"><strong>ZINA PRIMARY SCHOOL</strong><div>MUHURI WA MFUMO</div><small>Huthibitishwa baada ya kuweka alama ya muhuri hapo juu.</small></div><button id="saveHeadReview">HIFADHI UKAGUZI KWENYE RIPOTI</button>`:''}`;
+ $('backToReview').onclick=reviewPage;
+ if(r.file_path)$('openUploadedFile').onclick=async()=>{const {data,error}=await db.storage.from('zsl-submissions').createSignedUrl(r.file_path,300);if(error){message('Imeshindikana kufungua faili: '+error.message);return;}window.open(data.signedUrl,'_blank');};
+ if(table!=='zsl_teacher_attendance')$('saveHeadReview').onclick=async()=>{
+  const decision=$('headDecision').value, signed=$('systemSign').checked, stamped=$('systemStamp').checked;
+  if(decision==='approved'&&(!signed||!stamped)){message('Weka alama kwenye saini na muhuri kabla ya kuidhinisha.');return;}
+  const btn=$('saveHeadReview');btn.disabled=true;btn.textContent='Inahifadhi...';
+  const signatureName=signed?(currentProfile.full_name||currentProfile.email||currentUser.email):null;
+  const payload={table_name:table,record_id:Number(id),reviewer_id:currentUser.id,comment:$('headComment').value,decision,signature_name:signatureName,signed_at:signed?new Date().toISOString():null,stamp_applied:stamped,stamped_at:stamped?new Date().toISOString():null};
+  const {error}=await db.from('zsl_reviews').insert(payload);
+  btn.disabled=false;btn.textContent='HIFADHI UKAGUZI KWENYE RIPOTI';
+  if(error){message('Ukaguzi haujahifadhiwa: '+error.message);return;}
+  message('Ukaguzi umehifadhiwa kwenye ripoti.');reviewPage();
+ };
 }
 </script>
 </body>
