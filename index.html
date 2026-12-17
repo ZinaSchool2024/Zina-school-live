@@ -126,6 +126,24 @@ async function login(){
 }
 $('loginBtn').addEventListener('click',login);
 $('password').addEventListener('keydown',e=>{if(e.key==='Enter')login();});
+// Rejesha kikao kilichopo ili ukurasa ukifunguka upya usimtoe mtumiaji.
+async function restoreSession(){
+ try{
+  const {data,error}=await db.auth.getSession();
+  if(error||!data.session?.user)return;
+  currentUser=data.session.user;
+  const {data:profile,error:pError}=await db.from('profiles').select('email, role, full_name').eq('id',currentUser.id).maybeSingle();
+  if(pError||!profile){$('loginMsg').textContent='Kikao kipo lakini taarifa ya nafasi haijapatikana. Wasiliana na msimamizi.';return;}
+  currentProfile=profile;currentRole=String(profile.role||'teacher').toLowerCase();
+  if(currentRole==='admin')currentRole='headteacher';
+  if(!['teacher','headteacher'].includes(currentRole)){$('loginMsg').textContent='Nafasi ya akaunti hii haijatambuliwa.';return;}
+  $('login').classList.add('hidden');$('app').classList.remove('hidden');
+  $('welcome').textContent='Karibu: '+(profile.email||currentUser.email);
+  $('roleLabel').textContent=currentRole==='headteacher'?'Mkuu wa Shule':'Mwalimu';
+  buildMenu();
+ }catch(err){$('loginMsg').textContent='Imeshindikana kurejesha kikao: '+(err?.message||err);}
+}
+restoreSession();
 $('logoutBtn').onclick=async()=>{await db.auth.signOut();location.reload();};
 $('backBtn').onclick=()=>{$('workspace').classList.add('hidden');$('home').classList.remove('hidden');};
 
@@ -221,16 +239,41 @@ async function teachersPage(){
  const teachers=(profiles||[]).filter(t=>String(t.role||'').toLowerCase()==='teacher');
  $('teachersList').innerHTML=(schoolTeachers||[]).map(t=>`<div class="item"><strong>${esc(t.full_name)}</strong>${esc(t.email||'')}</div>`).join('')||'Bado hakuna taarifa za walimu kwenye orodha ya shule.';
  $('teachersList').innerHTML+=`<h4>ONGEZA TAARIFA YA MWALIMU</h4>${formHtml('teacherForm',field('Jina kamili la mwalimu','full_name')+field('Barua pepe','email','email',false),'ONGEZA MWALIMU')}`;
- const tf=$('teacherForm');tf.onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(tf));const {error}=await db.from('zsl_teachers').insert(v);if(error){message('Haikuongezwa: '+error.message);return;}message('Taarifa ya mwalimu imeongezwa.');teachersPage();};
+ const tf=$('teacherForm');
+ const teacherBtn=tf.querySelector('button[type=submit]');teacherBtn.type='button';
+ teacherBtn.onclick=async()=>{
+  if(!tf.reportValidity())return;
+  teacherBtn.disabled=true;teacherBtn.textContent='Inahifadhi...';
+  try{
+   const v=Object.fromEntries(new FormData(tf));
+   const {error}=await db.from('zsl_teachers').insert(v);
+   if(error){message('Haikuongezwa: '+error.message);return;}
+   message('Taarifa ya mwalimu imeongezwa.');await teachersPage();
+  }catch(err){message('Hitilafu wakati wa kuongeza mwalimu: '+(err?.message||err));}
+  finally{teacherBtn.disabled=false;teacherBtn.textContent='ONGEZA MWALIMU';}
+ };
  const opts=(teachers||[]).map(t=>`<option value="${esc(t.id)}">${esc(t.full_name||t.email||t.id)}</option>`).join('');
  $('workloadFormArea').innerHTML=teachers?.length?`<form id="workloadForm"><label>Mwalimu *</label><select name="teacher_id" required><option value="">Chagua mwalimu</option>${opts}</select><label>Somo *</label><input name="subject" required placeholder="Mfano: Hisabati"><label>Idadi ya vipindi kwa wiki *</label><input name="periods_per_week" type="number" min="1" step="1" required><button type="submit">HIFADHI SOMO NA VIPINDI</button></form>`:'<div class="item">Ongeza akaunti za walimu kwanza ili kuwapangia masomo.</div>';
+ const f=$('workloadForm');if(f){
+  const workloadBtn=f.querySelector('button[type=submit]');workloadBtn.type='button';
+  workloadBtn.onclick=async()=>{
+   if(!f.reportValidity())return;
+   workloadBtn.disabled=true;workloadBtn.textContent='Inahifadhi...';
+   try{
+    const v=Object.fromEntries(new FormData(f));
+    const {error}=await db.from('zsl_teacher_subjects').insert({teacher_id:v.teacher_id,subject:v.subject.trim(),periods_per_week:Number(v.periods_per_week),created_by:currentUser.id});
+    if(error){message('Somo halijahifadhiwa: '+error.message);return;}
+    message('Somo na idadi ya vipindi vimehifadhiwa.');await teachersPage();
+   }catch(err){message('Hitilafu wakati wa kuhifadhi somo: '+(err?.message||err));}
+   finally{workloadBtn.disabled=false;workloadBtn.textContent='HIFADHI SOMO NA VIPINDI';}
+  };
+ }
  if(wErr||pErr||rErr){$('workloadList').textContent='Imeshindikana kupakia hesabu za jedwali: '+(wErr?.message||pErr?.message||rErr?.message);return;}
  const approvedIds=new Set((reviews||[]).filter(r=>r.table_name==='zsl_lesson_plans'&&r.decision==='approved').map(r=>String(r.record_id)));
  const approvedByTeacher={};(plans||[]).forEach(p=>{if(approvedIds.has(String(p.id)))approvedByTeacher[p.teacher_id]=(approvedByTeacher[p.teacher_id]||0)+1;});
  const names=Object.fromEntries((teachers||[]).map(t=>[t.id,t.full_name||t.email||'Mwalimu']));
  const sums={};(workloads||[]).forEach(w=>sums[w.teacher_id]=(sums[w.teacher_id]||0)+Number(w.periods_per_week||0));
  $('workloadList').innerHTML=(teachers||[]).map(t=>{const rows=(workloads||[]).filter(w=>w.teacher_id===t.id);const total=sums[t.id]||0;const annual=total*194/5;const approved=approvedByTeacher[t.id]||0;const pct=annual>0?Math.min(100,approved/annual*100):0;return `<div class="item"><strong>${esc(names[t.id])}</strong>${rows.map(w=>`<div>${esc(w.subject)}: ${esc(w.periods_per_week)} vipindi kwa wiki</div>`).join('')||'<div class="muted">Bado hakuna somo lililopangwa.</div>'}<hr><strong>Jumla: ${total} vipindi kwa wiki</strong><div>Vipindi vinavyotarajiwa kwa mwaka (siku 194): ${annual.toFixed(2)}</div><div>Maandalio yaliyoidhinishwa: ${approved}</div><strong>Asilimia ya Maandalio: ${pct.toFixed(2)}%</strong></div>`;}).join('')||'Hakuna walimu.';
- const f=$('workloadForm');if(f)f.onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(f));const {error}=await db.from('zsl_teacher_subjects').insert({teacher_id:v.teacher_id,subject:v.subject.trim(),periods_per_week:Number(v.periods_per_week),created_by:currentUser.id});if(error){message('Somo halijahifadhiwa: '+error.message);return;}message('Somo na idadi ya vipindi vimehifadhiwa.');teachersPage();};
  $('pageContent').innerHTML+='<p class="muted">Hesabu ya mwaka: jumla ya vipindi kwa wiki × 194 ÷ 5. Mfumo utatumia jumla hii kama lengo la Maandalio ya mwalimu.</p>';
 }
 
