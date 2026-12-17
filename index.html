@@ -137,44 +137,66 @@ async function submitForm(formId,table,payloadBuilder){
    form.reset();message('Imehifadhiwa na kuwasilishwa kwa Mkuu wa Shule.');
  };
 }
+function uploadChoice(formId,table,docType){
+ const f=$(formId); if(!f) return;
+ const mode=f.querySelector('[name="submission_method"]');
+ const upload=f.querySelector('[name="attachment"]');
+ mode.addEventListener('change',()=>{upload.required=mode.value==='upload';f.querySelectorAll('[required]').forEach(el=>{if(el.name!=='submission_method' && el.name!=='attachment')el.required=mode.value==='form';});const tn=f.querySelector('[name="teacher_name"]');if(tn)tn.required=true;});
+ f.onsubmit=async e=>{
+  e.preventDefault(); const btn=f.querySelector('button[type=submit]'); btn.disabled=true;btn.textContent='Inahifadhi...';
+  const fd=new FormData(f); const v=Object.fromEntries(fd.entries()); const file=fd.get('attachment');
+  let file_path=null;
+  if(v.submission_method==='upload'){
+   if(!file || !file.name){message('Chagua faili la Word, Excel au PDF.');btn.disabled=false;btn.textContent='HIFADHI NA UWASILISHE';return;}
+   const ext=file.name.split('.').pop().toLowerCase();
+   if(!['doc','docx','xls','xlsx','pdf'].includes(ext)){message('Aina ya faili hairuhusiwi. Tumia Word, Excel au PDF.');btn.disabled=false;btn.textContent='HIFADHI NA UWASILISHE';return;}
+   const path=`${currentUser.id}/${docType}_${Date.now()}.${ext}`;
+   const {error:upErr}=await db.storage.from('zsl-submissions').upload(path,file,{upsert:false});
+   if(upErr){message('Faili halijapakiwa: '+upErr.message);btn.disabled=false;btn.textContent='HIFADHI NA UWASILISHE';return;}
+   file_path=path;
+  }
+  delete v.attachment;
+  if(docType==='andalio'){
+   v.learning_process=[0,1,2,3].map(i=>({hatua:['Utangulizi','Kuendeleza ujenzi wa umahiri','Kubuni','Tathmini'][i],muda:v['stage_time_'+i],shughuli_za_ufundishaji:v['teaching_'+i],shughuli_za_ujifunzaji:v['learning_'+i],vigezo_vya_upimaji:v['criteria_'+i]}));
+   for(let i=0;i<4;i++)for(const key of ['stage_time_','teaching_','learning_','criteria_'])delete v[key+i];
+  }
+  for(const key of Object.keys(v))if(v[key]==='')v[key]=null;
+  const payload={...v,teacher_id:currentUser.id,file_path, status:'submitted'};
+  const {error}=await db.from(table).insert(payload);
+  btn.disabled=false;btn.textContent='HIFADHI NA UWASILISHE';
+  if(error){message('Haikuhifadhiwa: '+error.message);return;}
+  f.reset();message('Imehifadhiwa na kuwasilishwa kwa Mkuu wa Shule.');
+ };
+}
 function lessonPage(){
- $('pageContent').innerHTML=formHtml('lessonForm',
-  field('Jina la mwalimu','teacher_name')+
-  field('Tarehe','lesson_date','date')+
-  selectField('Darasa','class_name',['Darasa la I','Darasa la II','Darasa la III','Darasa la IV','Darasa la V','Darasa la VI','Darasa la VII'])+
-  field('Somo','subject')+
-  field('Mada','topic')+
-  area('Umahiri mahususi','competence')+
-  area('Malengo ya somo','objectives')+
-  area('Shughuli za ufundishaji na ujifunzaji','activities')+
-  area('Zana za kufundishia na kujifunzia','resources',false)+
-  area('Upimaji na tathmini','assessment')+
-  area('Tafakari ya mwalimu','reflection',false));
- submitForm('lessonForm','zsl_lesson_plans',v=>({...v,teacher_id:currentUser.id,status:'submitted'}));
+ const stages=['Utangulizi','Kuendeleza ujenzi wa umahiri','Kubuni','Tathmini'];
+ const rows=stages.map((x,i)=>`<tr><td>${x}</td><td><input name="stage_time_${i}" placeholder="Muda" required></td><td><textarea name="teaching_${i}" required></textarea></td><td><textarea name="learning_${i}" required></textarea></td><td><textarea name="criteria_${i}" required></textarea></td></tr>`).join('');
+ const body=`<h4>VIPENGELE VYA MWANZO</h4>
+ ${field('Jina la shule','school_name')}${field('Jina la mwalimu','teacher_name')}
+ ${selectField('Darasa','class_name',['Darasa la I','Darasa la II','Darasa la III','Darasa la IV','Darasa la V','Darasa la VI','Darasa la VII'])}
+ ${field('Tarehe','lesson_date','date')}${field('Muda','duration')}
+ <h4>Idadi ya wanafunzi waliosajiliwa</h4><div class="row">${field('Wavulana','registered_boys','number')}${field('Wasichana','registered_girls','number')}${field('Jumla','registered_total','number')}</div>
+ <h4>Idadi ya wanafunzi waliohudhuria</h4><div class="row">${field('Wavulana','present_boys','number')}${field('Wasichana','present_girls','number')}${field('Jumla','present_total','number')}</div>
+ ${area('Umahiri Mkuu','main_competence')}${area('Umahiri Mahususi','specific_competence')}
+ ${area('Shughuli Mkuu','main_activity')}${area('Shughuli Mahususi','specific_activity')}
+ ${area('Zana za ufundishaji na ujifunzaji','teaching_aids')}${area('Rejea','reference_material')}
+ <h4>MCHAKATO WA UJIFUNZAJI NA UFUNDISHAJI</h4><div style="overflow-x:auto"><table border="1" cellpadding="6" style="border-collapse:collapse;min-width:760px;width:100%"><thead><tr><th>HATUA</th><th>MUDA</th><th>SHUGHULI ZA UFUNDISHAJI</th><th>SHUGHULI ZA UJIFUNZAJI</th><th>VIGEZO VYA UPIMAJI</th></tr></thead><tbody>${rows}</tbody></table></div>
+ ${area('Maoni','teacher_comments',false)}
+ <h4>Njia ya kuwasilisha</h4><select name="submission_method" required><option value="form">Kujaza ndani ya mfumo</option><option value="upload">Kupakia nyaraka</option></select>
+ <label>Faili la Word, Excel au PDF (kwa anayepakia)</label><input name="attachment" type="file" accept=".doc,.docx,.xls,.xlsx,.pdf">`;
+ $('pageContent').innerHTML=formHtml('lessonForm',body);
+ uploadChoice('lessonForm','zsl_lesson_plans','andalio');
 }
 function schemePage(){
- $('pageContent').innerHTML=formHtml('schemeForm',
-  field('Jina la shule','school_name')+
-  field('Jina la mwalimu','teacher_name')+
-  field('Mwaka wa masomo','academic_year','number')+
-  selectField('Muhula','term',['Muhula wa I','Muhula wa II'])+
-  selectField('Darasa','class_name',['Darasa la I','Darasa la II','Darasa la III','Darasa la IV','Darasa la V','Darasa la VI','Darasa la VII'])+
-  field('Somo','subject')+
-  area('Umahiri mkuu','main_competence')+
-  area('Umahiri mahususi','specific_competence')+
-  field('Mada kuu','main_topic')+
-  field('Mada ndogo','sub_topic')+
-  area('Shughuli za ujifunzaji','learning_activities')+
-  area('Shughuli za ufundishaji','teaching_activities')+
-  area('Vigezo vya upimaji','assessment_criteria')+
-  area('Zana za kufundishia na kujifunzia','resources')+
-  field('Idadi ya vipindi','periods','number')+
-  field('Wiki ya utekelezaji','implementation_week')+
-  field('Tarehe ya kuanza','start_date','date')+
-  field('Tarehe ya kumaliza','end_date','date')+
-  area('Tafakari ya mwalimu','reflection',false)+
-  field('Tarehe ya kusaini','signed_date','date'));
- submitForm('schemeForm','zsl_schemes_of_work',v=>({...v,teacher_id:currentUser.id,status:'submitted'}));
+ const body=`${field('Jina la mwalimu','teacher_name')}${field('Jina la shule','school_name')}${field('Somo','subject')}
+ ${selectField('Darasa','class_name',['Darasa la I','Darasa la II','Darasa la III','Darasa la IV','Darasa la V','Darasa la VI','Darasa la VII'])}
+ ${selectField('Muhula','term',['Muhula wa I','Muhula wa II'])}${field('Mwaka','academic_year','number')}
+ <h4>AZIMIO LA SOMO — JAZA KILA SAFU KWA KIPENGELE HUSIKA</h4><div style="overflow-x:auto"><table border="1" cellpadding="6" style="border-collapse:collapse;min-width:1150px;width:100%"><thead><tr><th>Umahiri Mkuu</th><th>Umahiri Mahususi</th><th>Shughuli za ufundishaji na ujifunzaji</th><th>Shughuli ndogondogo za kutendwa na wanafunzi</th><th>Mwezi</th><th>Wiki</th><th>Vipindi</th><th>Mbinu za ufundishaji na ujifunzaji</th><th>Zana za ufundishaji na ujifunzaji</th><th>Zana za upimaji</th><th>Rejea</th><th>Maoni</th></tr></thead><tbody><tr>
+ ${['main_competence','specific_competence','teaching_learning_activities','student_tasks','month','week','periods_text','methods','teaching_aids','assessment_tools','references_text','comments'].map((n,i)=>`<td><textarea name="${n}" ${i<11?'required':''}></textarea></td>`).join('')}</tr></tbody></table></div>
+ <h4>Njia ya kuwasilisha</h4><select name="submission_method" required><option value="form">Kujaza ndani ya mfumo</option><option value="upload">Kupakia nyaraka</option></select>
+ <label>Faili la Word, Excel au PDF (kwa anayepakia)</label><input name="attachment" type="file" accept=".doc,.docx,.xls,.xlsx,.pdf">`;
+ $('pageContent').innerHTML=formHtml('schemeForm',body);
+ uploadChoice('schemeForm','zsl_schemes_of_work','azimio');
 }
 function attendancePage(){
  $('pageContent').innerHTML=formHtml('attendanceForm',
@@ -200,9 +222,10 @@ async function reviewPage(){
   const {data,error}=await db.from(table).select('*').order('created_at',{ascending:false}).limit(30);
   out+=`<h4>${label}</h4>`;
   if(error){out+=`<div class="item">Imeshindikana kupakia: ${esc(error.message)}</div>`;continue;}
-  out+=(data||[]).map(r=>`<div class="item"><strong>${esc(r.teacher_name||r.full_name||'Mwalimu')} — ${esc(r.status||r.attendance_status||'')}</strong><div class="muted">${esc(r.created_at||'')}</div><div>${esc(r.topic||r.subject||r.class_name||'')}</div>${table!=='zsl_teacher_attendance'?`<textarea id="comment-${esc(table)}-${esc(r.id)}" placeholder="Maoni ya Mkuu wa Shule"></textarea><select id="decision-${esc(table)}-${esc(r.id)}"><option value="reviewed">Imekaguliwa</option><option value="approved">Imeidhinishwa</option><option value="correction">Rudisha kwa marekebisho</option></select><button data-review="${esc(table)}" data-id="${esc(r.id)}">HIFADHI UKAGUZI</button>`:''}</div>`).join('')||'<div class="item">Hakuna taarifa bado.</div>';
+  out+=(data||[]).map(r=>`<div class="item"><strong>${esc(r.teacher_name||r.full_name||'Mwalimu')} — ${esc(r.status||r.attendance_status||'')}</strong><div class="muted">${esc(r.created_at||'')}</div><div>${esc(r.topic||r.subject||r.class_name||'')}</div>${r.file_path?'<button type="button" data-file="'+esc(r.file_path)+'">FUNGUA NYARAKA ILIYOPAKIWA</button>':''}${table!=='zsl_teacher_attendance'?`<textarea id="comment-${esc(table)}-${esc(r.id)}" placeholder="Maoni ya Mkuu wa Shule"></textarea><select id="decision-${esc(table)}-${esc(r.id)}"><option value="reviewed">Imekaguliwa</option><option value="approved">Imeidhinishwa</option><option value="correction">Rudisha kwa marekebisho</option></select><button data-review="${esc(table)}" data-id="${esc(r.id)}">HIFADHI UKAGUZI</button>`:''}</div>`).join('')||'<div class="item">Hakuna taarifa bado.</div>';
  }
  $('reviewList').innerHTML=out;
+ $('reviewList').querySelectorAll('button[data-file]').forEach(b=>b.onclick=async()=>{const {data,error}=await db.storage.from('zsl-submissions').createSignedUrl(b.dataset.file,300);if(error){message('Imeshindikana kufungua faili: '+error.message);return;}window.open(data.signedUrl,'_blank');});
  $('reviewList').querySelectorAll('button[data-review]').forEach(b=>b.onclick=async()=>{
   const table=b.dataset.review,id=b.dataset.id;
   const comment=$(`comment-${table}-${id}`).value, decision=$(`decision-${table}-${id}`).value;
