@@ -79,45 +79,58 @@ let reviewCache={};
 function dateOf(r){return r.attendance_date||r.lesson_date||r.created_at||null}
 function monthKey(v){if(!v)return '';const d=new Date(v);return Number.isNaN(d.getTime())?'':`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`}
 async function reviewPage(){
-$('pageContent').innerHTML=`<p class="muted">Hapa ndipo ukaguzi na ripoti zote zimeunganishwa. Chuja kwa mwaka, mwezi au mwalimu; ripoti zinajumuisha Andalio, Azimio na Mahudhurio.</p>
+$('pageContent').innerHTML=`<p class="muted">Ripoti za Andalio, Azimio na Mahudhurio kwa kila mwalimu. Asilimia za mwaka hutumia siku 194 za shule na mzigo wa vipindi uliopangwa.</p>
 <div class="item"><h4>VICHUJI VYA RIPOTI</h4><div class="grid"><div><label>Mwaka</label><select id="reportYear"><option value="">Miaka yote</option></select></div><div><label>Mwezi</label><select id="reportMonth"><option value="">Miezi yote</option>${['Januari','Februari','Machi','Aprili','Mei','Juni','Julai','Agosti','Septemba','Oktoba','Novemba','Desemba'].map((m,i)=>`<option value="${String(i+1).padStart(2,'0')}">${m}</option>`).join('')}</select></div><div><label>Mwalimu</label><select id="reportTeacher"><option value="">Walimu wote</option></select></div></div><button id="applyReportFilter">CHUJA RIPOTI</button></div>
-<div id="reportStats" class="report-grid"></div><h3>RIPOTI YA WALIMU</h3><div id="reportList">Inapakia ripoti...</div><h3>WASILISHO LINALOSUBIRI UKAGUZI</h3><div id="reviewList">Inapakia kazi...</div>`;
+<div id="reportStats" class="report-grid"></div><h3>RIPOTI YA WALIMU</h3><div id="reportList">Inapakia ripoti...</div><h3>WASILISHO LINALOSUBIRI / YALIYORUDISHWA</h3><div id="reviewList">Inapakia kazi...</div>`;
 const results=await Promise.all(REVIEW_TABLES.map(async x=>({meta:x,...await db.from(x.table).select('*').order('created_at',{ascending:false})})));
+const [{data:schoolTeachers,error:teacherError},{data:workloads,error:workloadError}]=await Promise.all([
+ db.from('zsl_teachers').select('id,full_name,email').order('full_name'),
+ db.from('zsl_teacher_subjects').select('school_teacher_id,subject,class_name,periods_per_week')
+]);
 reviewCache={};const all=[];let errors=[];
 for(const res of results){if(res.error){errors.push(`${res.meta.label}: ${res.error.message}`);continue}(res.data||[]).forEach(r=>{reviewCache[res.meta.table+':'+r.id]=r;all.push({...r,_table:res.meta.table,_label:res.meta.label,_kind:res.meta.kind})})}
-const names=[...new Set(all.map(r=>r.teacher_name).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'sw'));
+if(teacherError)errors.push('Orodha ya walimu: '+teacherError.message);
+if(workloadError)errors.push('Mzigo wa vipindi: '+workloadError.message);
+const schoolTeacherById=new Map((schoolTeachers||[]).map(t=>[String(t.id),t]));
+const periodsByTeacher={};(workloads||[]).forEach(w=>{const t=schoolTeacherById.get(String(w.school_teacher_id));if(!t)return;const n=t.full_name;periodsByTeacher[n]=(periodsByTeacher[n]||0)+Number(w.periods_per_week||0)});
+const names=[...new Set([...all.map(r=>r.teacher_name).filter(Boolean),...(schoolTeachers||[]).map(t=>t.full_name).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'sw'));
 $('reportTeacher').innerHTML='<option value="">Walimu wote</option>'+names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
 const years=[...new Set(all.map(r=>{const d=dateOf(r);return d?new Date(d).getFullYear():null}).filter(Boolean))].sort((a,b)=>b-a);
-$('reportYear').innerHTML='<option value="">Miaka yote</option>'+years.map(y=>`<option>${y}</option>`).join('');
-$('applyReportFilter').onclick=()=>renderCombinedReports(all,errors);
-renderCombinedReports(all,errors);
+$('reportYear').innerHTML='<option value="">Miaka yote</option>'+years.map(y=>`<option value="${y}">${y}</option>`).join('');
+const thisYear=String(new Date().getFullYear());if(years.includes(Number(thisYear)))$('reportYear').value=thisYear;
+$('applyReportFilter').onclick=()=>renderCombinedReports(all,errors,periodsByTeacher);
+renderCombinedReports(all,errors,periodsByTeacher);
 }
-function renderCombinedReports(all,errors=[]){
+function renderCombinedReports(all,errors=[],periodsByTeacher={}){
 const year=$('reportYear').value,month=$('reportMonth').value,teacher=$('reportTeacher').value;
 const filtered=all.filter(r=>{const d=dateOf(r),dt=d?new Date(d):null;return(!year||(dt&&dt.getFullYear()===Number(year)))&&(!month||(dt&&String(dt.getMonth()+1).padStart(2,'0')===month))&&(!teacher||r.teacher_name===teacher)});
-const reviewsByKey={};let reviewRows=[];
-const reviewPromise=db.from('zsl_reviews').select('*').order('created_at',{ascending:false});
-reviewPromise.then(({data,error})=>{if(error){$('reportList').insertAdjacentHTML('afterbegin',`<div class="item">Taarifa za ukaguzi: ${esc(error.message)}</div>`);return}reviewRows=data||[];reviewRows.forEach(r=>{reviewsByKey[r.table_name+':'+r.record_id]=r});draw()});
+const reviewsByKey={};
+const reviewPromise=db.from('zsl_reviews').select('table_name,record_id,decision,comment,created_at').order('created_at',{ascending:false});
+reviewPromise.then(({data,error})=>{if(error){$('reportList').insertAdjacentHTML('afterbegin',`<div class="item">Taarifa za ukaguzi hazikupatikana: ${esc(error.message)}</div>`);return}(data||[]).forEach(r=>{const k=r.table_name+':'+r.record_id;if(!reviewsByKey[k])reviewsByKey[k]=r});draw()});
 function draw(){
 const approved=(kind)=>filtered.filter(r=>r._kind===kind&&reviewsByKey[r._table+':'+r.id]?.decision==='approved').length;
 const present=filtered.filter(r=>r._kind==='attendance'&&r.attendance_status==='Yupo kazini').length;
 const absent=filtered.filter(r=>r._kind==='attendance'&&r.attendance_status==='Hajafika').length;
 const leave=filtered.filter(r=>r._kind==='attendance'&&['Ruhusa','Likizo'].includes(r.attendance_status)).length;
-const stats=[['Andalio lililoidhinishwa',approved('lesson')],['Azimio lililoidhinishwa',approved('scheme')],['Siku kazini',present],['Siku hajafika',absent],['Ruhusa / Likizo',leave]];
-$('reportStats').innerHTML=stats.map(([l,v])=>`<div class="report-stat"><strong>${v}</strong><span>${l}</span></div>`).join('');
-const teacherNames=teacher?[teacher]:[...new Set(filtered.map(r=>r.teacher_name).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'sw'));
+$('reportStats').innerHTML=[['Andalio lililoidhinishwa',approved('lesson')],['Azimio lililoidhinishwa',approved('scheme')],['Siku kazini',present],['Siku hajafika',absent],['Ruhusa / Likizo',leave]].map(([l,v])=>`<div class="report-stat"><strong>${v}</strong><span>${l}</span></div>`).join('');
+const teacherNames=teacher?[teacher]:[...new Set([...filtered.map(r=>r.teacher_name).filter(Boolean),...(month||year?[]:Object.keys(periodsByTeacher))])].sort((a,b)=>a.localeCompare(b,'sw'));
 let out=errors.map(e=>`<div class="item">Taarifa haikupakiwa: ${esc(e)}</div>`).join('');
 for(const name of teacherNames){
 const rows=filtered.filter(r=>r.teacher_name===name),lesson=rows.filter(r=>r._kind==='lesson'),scheme=rows.filter(r=>r._kind==='scheme'),att=rows.filter(r=>r._kind==='attendance');
 const approvedLessons=lesson.filter(r=>reviewsByKey[r._table+':'+r.id]?.decision==='approved').length;
 const approvedSchemes=scheme.filter(r=>reviewsByKey[r._table+':'+r.id]?.decision==='approved').length;
-const presentDays=att.filter(r=>r.attendance_status==='Yupo kazini').length,absentDays=att.filter(r=>r.attendance_status==='Hajafika').length,leaveDays=att.filter(r=>['Ruhusa','Likizo'].includes(r.attendance_status)).length;
-const attPct=(presentDays/194*100).toFixed(1),absPct=(absentDays/194*100).toFixed(1);
-out+=`<div class="item"><strong>${esc(name)}</strong><div>Andalio: ${approvedLessons} limeidhinishwa kati ya ${lesson.length} yaliyowasilishwa.</div><div>Azimio: ${approvedSchemes>0?'Limeidhinishwa':'Halijaidhinishwa'} (${scheme.length} yaliyowasilishwa).</div><div>Mahudhurio: ${presentDays} siku kazini · ${absentDays} siku hajafika · ${leaveDays} ruhusa/likizo.</div><div>Asilimia ya mahudhurio: ${attPct}% ya siku 194 · Kutokuwepo: ${absPct}% ya siku 194.</div></div>`;
+const presentDays=new Set(att.filter(r=>r.attendance_status==='Yupo kazini').map(r=>r.attendance_date)).size;
+const absentDays=new Set(att.filter(r=>r.attendance_status==='Hajafika').map(r=>r.attendance_date)).size;
+const leaveDays=new Set(att.filter(r=>['Ruhusa','Likizo'].includes(r.attendance_status)).map(r=>r.attendance_date)).size;
+const weeklyPeriods=Number(periodsByTeacher[name]||0),expectedPeriods=weeklyPeriods*194/5;
+const annual=(!month&&year),lessonPct=annual&&expectedPeriods>0?(approvedLessons/expectedPeriods*100):null;
+const annualAtt=annual?`<div>Mahudhurio: ${presentDays}/194 siku (${(presentDays/194*100).toFixed(1)}%) · Kutokuwepo: ${absentDays}/194 (${(absentDays/194*100).toFixed(1)}%) · Ruhusa/likizo: ${leaveDays}.</div>`:`<div>Mahudhurio kwenye kichujio: ${presentDays} siku kazini · ${absentDays} siku hajafika · ${leaveDays} ruhusa/likizo. Chagua mwaka mzima ili kuona asilimia ya siku 194.</div>`;
+const lessonAnnual=annual?(expectedPeriods>0?`<div>Andalio: ${approvedLessons} limeidhinishwa kati ya vipindi ${Math.ceil(expectedPeriods)} vilivyotarajiwa (${lessonPct.toFixed(1)}%).`:`<div>Andalio: ${approvedLessons} limeidhinishwa; mzigo wa vipindi haujapangwa kwa mwalimu huyu.`):`<div>Andalio: ${approvedLessons} limeidhinishwa kati ya ${lesson.length} yaliyowasilishwa kwenye kichujio.`;
+out+=`<div class="item"><strong>${esc(name)}</strong>${lessonAnnual}<div>Azimio: ${approvedSchemes} limeidhinishwa kati ya ${scheme.length} yaliyowasilishwa kwenye kichujio.</div>${annualAtt}</div>`;
 }
 if(!teacherNames.length)out+='<div class="item">Hakuna taarifa zinazolingana na vichujio.</div>';
 $('reportList').innerHTML=out;
-const pending=filtered.filter(r=>!reviewsByKey[r._table+':'+r.id]);
+const pending=filtered.filter(r=>{const d=reviewsByKey[r._table+':'+r.id]?.decision;return !d||d==='correction'});
 $('reviewList').innerHTML=pending.map(r=>`<div class="item"><strong>${esc(r._label)} — ${esc(r.teacher_name||'Mwalimu')}</strong><div>${esc(r.subject||r.attendance_status||'')} · ${esc(dateOf(r)||'')}</div><button type="button" data-review-record="${esc(r._table)}" data-review-id="${esc(r.id)}">FUNGUA NA KAGUA</button></div>`).join('')||'<div class="item">Hakuna kazi zinazosubiri ukaguzi kwa vichujio hivi.</div>';
 $('reviewList').querySelectorAll('[data-review-record]').forEach(b=>b.onclick=()=>openReviewRecord(b.dataset.reviewRecord,b.dataset.reviewId,reviewCache));
 }
