@@ -108,7 +108,7 @@ const form=$(formId);form.onsubmit=async e=>{e.preventDefault();const btn=form.q
 }
 function uploadChoice(formId,table,docType){
 const f=$(formId);if(!f)return;const mode=f.querySelector('[name="submission_method"]'),upload=f.querySelector('[name="attachment"]');
-mode.addEventListener('change',()=>{upload.required=mode.value==='upload';f.querySelectorAll('[required]').forEach(el=>{if(el.name!=='submission_method'&&el.name!=='attachment')el.required=mode.value==='form';});const tn=f.querySelector('[name="teacher_name"]');if(tn)tn.required=true;});
+mode.addEventListener('change',()=>{upload.required=mode.value==='upload';f.querySelectorAll('[required]').forEach(el=>{if(el.name!=='submission_method'&&el.name!=='attachment')el.required=docType==='azimio'?true:mode.value==='form';});const tn=f.querySelector('[name="teacher_name"]');if(tn)tn.required=true;});
 f.onsubmit=async e=>{
 e.preventDefault();const btn=f.querySelector('button[type=submit]');btn.disabled=true;btn.textContent='Inahifadhi...';const fd=new FormData(f),v=Object.fromEntries(fd.entries()),file=fd.get('attachment');let file_path=null;
 if(v.submission_method==='upload'){
@@ -130,12 +130,8 @@ const body=`<h4>VIPENGELE VYA MWANZO</h4>${field('Jina la shule','school_name')}
 $('pageContent').innerHTML=formHtml('lessonForm',body);uploadChoice('lessonForm','zsl_lesson_plans','andalio');
 }
 function schemePage(){
-const columns=['Umahiri Mkuu','Umahiri Mahususi','Shughuli za ufundishaji na ujifunzaji','Shughuli ndogondogo za kutendwa na wanafunzi','Mwezi','Wiki','Vipindi','Mbinu za ufundishaji na ujifunzaji','Zana za ufundishaji na ujifunzaji','Zana za upimaji','Rejea','Maoni'];
-const names=['main_competence','specific_competence','teaching_learning_activities','student_tasks','month','week','periods_text','methods','teaching_aids','assessment_tools','references_text','comments'];
-const headers=columns.map((label,i)=>`<th>${i+1}. ${label}</th>`).join('');
-const cells=names.map((name,i)=>`<td><textarea class="scheme-cell" name="${name}" placeholder="Andika ${esc(columns[i])}" ${i<11?'required':''}></textarea></td>`).join('');
-const body=`${field('Jina la mwalimu','teacher_name')}${field('Jina la shule','school_name')}${field('Somo','subject')}${selectField('Darasa','class_name',['Darasa la I','Darasa la II','Darasa la III','Darasa la IV','Darasa la V','Darasa la VI','Darasa la VII'])}${selectField('Muhula','term',['Muhula wa I','Muhula wa II'])}${field('Mwaka','academic_year','number')}<h4>AZIMIO LA SOMO — JAZA KILA SAFU KWA KIPENGELE HUSIKA</h4><p class="table-help">Namba zinaonyesha kila safu (Column). Mstari wa 1 ni sehemu ya kujaza azimio. Telezesha jedwali kushoto au kulia kuona safu zote 12.</p><div class="scheme-scroll"><table class="scheme-table"><thead><tr><th>Na.</th>${headers}</tr></thead><tbody><tr><td class="table-number">1</td>${cells}</tr></tbody></table></div><h4>Njia ya kuwasilisha</h4><select name="submission_method" required><option value="form">Kujaza ndani ya mfumo</option><option value="upload">Kupakia nyaraka</option></select><label>Faili la Word, Excel au PDF (kwa anayepakia)</label><input name="attachment" type="file" accept=".doc,.docx,.xls,.xlsx,.pdf">`;
-$('pageContent').innerHTML=formHtml('schemeForm',body);uploadChoice('schemeForm','zsl_schemes_of_work','azimio');
+const body=`${field('Jina la mwalimu','teacher_name')}${field('Jina la shule','school_name')}${field('Somo','subject')}${selectField('Darasa','class_name',['Darasa la I','Darasa la II','Darasa la III','Darasa la IV','Darasa la V','Darasa la VI','Darasa la VII'])}${selectField('Muhula','term',['Muhula wa I','Muhula wa II'])}${field('Mwaka','academic_year','number')}<div class="item"><strong>PAKIA AZIMIO LA SOMO</strong><p class="muted">Jaza taarifa za juu, kisha chagua faili la Azimio lako. Mfumo unapokea Word, Excel au PDF.</p><label>Faili la Azimio (Word, Excel au PDF) *</label><input name="attachment" type="file" accept=".doc,.docx,.xls,.xlsx,.pdf" required><p class="muted">Aina zinazoruhusiwa: .doc, .docx, .xls, .xlsx na .pdf</p></div><input type="hidden" name="submission_method" value="upload">`;
+$('pageContent').innerHTML=formHtml('schemeForm',body,'PAKIA NA UWASILISHE AZIMIO');uploadChoice('schemeForm','zsl_schemes_of_work','azimio');
 }
 function attendancePage(){$('pageContent').innerHTML=formHtml('attendanceForm',field('Jina la mwalimu','teacher_name')+field('Tarehe','attendance_date','date')+selectField('Hali ya mahudhurio','attendance_status',['Yupo kazini','Ruhusa','Likizo','Hajafika'])+area('Maelezo','notes',false));submitForm('attendanceForm','zsl_teacher_attendance',v=>({...v,teacher_id:currentUser.id}));}
 
