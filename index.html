@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+ <!DOCTYPE html>
 <html lang="sw">
 <head>
 <meta charset="UTF-8">
@@ -172,7 +172,7 @@ function lessonPage(){
  const stages=['Utangulizi','Kuendeleza ujenzi wa umahiri','Kubuni','Tathmini'];
  const rows=stages.map((x,i)=>`<tr><td>${x}</td><td><input name="stage_time_${i}" placeholder="Muda" required></td><td><textarea name="teaching_${i}" required></textarea></td><td><textarea name="learning_${i}" required></textarea></td><td><textarea name="criteria_${i}" required></textarea></td></tr>`).join('');
  const body=`<h4>VIPENGELE VYA MWANZO</h4>
- ${field('Jina la shule','school_name')}${field('Jina la mwalimu','teacher_name')}
+ ${field('Jina la shule','school_name')}${field('Jina la mwalimu','teacher_name')}${field('Somo','subject')}
  ${selectField('Darasa','class_name',['Darasa la I','Darasa la II','Darasa la III','Darasa la IV','Darasa la V','Darasa la VI','Darasa la VII'])}
  ${field('Tarehe','lesson_date','date')}${field('Muda','duration')}
  <h4>Idadi ya wanafunzi waliosajiliwa</h4><div class="row">${field('Wavulana','registered_boys','number')}${field('Wasichana','registered_girls','number')}${field('Jumla','registered_total','number')}</div>
