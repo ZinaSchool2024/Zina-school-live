@@ -8,7 +8,7 @@
 :root{--navy:#123b65;--blue:#1d5f91;--bg:#eef2f7;--ink:#183153}
 *{box-sizing:border-box}body{font-family:Arial,sans-serif;background:var(--bg);margin:0;color:var(--ink)}
 header{background:var(--navy);color:#fff;text-align:center;padding:18px 12px}
-main{max-width:760px;margin:18px auto;padding:12px}
+main{max-width:1400px;width:100%;margin:18px auto;padding:12px}
 .card{background:#fff;padding:18px;border-radius:12px;margin:12px 0;box-shadow:0 2px 8px #ddd}
 input,select,textarea,button{width:100%;padding:12px;margin:7px 0;border:1px solid #bbc5d0;border-radius:7px;font:inherit}
 textarea{min-height:85px;resize:vertical}button{background:var(--navy);color:#fff;border:0;font-weight:bold;cursor:pointer}
@@ -16,9 +16,34 @@ button.secondary{background:#e5edf5;color:var(--navy);border:1px solid #c5d3e0}
 button.danger{background:#8b2635}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px}
 .hidden{display:none!important}.muted{color:#63758a;font-size:13px}.status{padding:10px;background:#f2f6fa;border-radius:7px;white-space:pre-wrap}
 .item{border:1px solid #d8e0e8;border-radius:8px;padding:12px;margin:8px 0}
-.item strong{display:block;margin-bottom:5px}.row{display:flex;gap:8px}.row>*{flex:1}
+.item strong{display:block;margin-bottom:5px}.row{display:flex;gap:8px}
+.row>*{flex:1}
 h3{margin-top:0}.tag{font-size:12px;color:#365c7e}
-@media(max-width:480px){main{margin:8px auto;padding:8px}.card{padding:14px}.row{display:block}}
+
+/* Majedwali ya Andalio na Azimio: upana mkubwa, mistari inayoonekana na kusogeza kwa simu */
+.lesson-scroll,.scheme-scroll{width:100%;max-width:100%;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;border:1px solid #9aabba;border-radius:8px;background:#fff;margin:10px 0 18px}
+.lesson-table,.scheme-table{border-collapse:collapse;table-layout:fixed}
+.lesson-table{width:1250px;min-width:1250px}
+.scheme-table{width:2100px;min-width:2100px}
+.lesson-table th,.lesson-table td,.scheme-table th,.scheme-table td{border:1px solid #8799aa;padding:9px;vertical-align:top;white-space:normal}
+.lesson-table th,.scheme-table th{background:#e5edf5;color:#183153;text-align:center;font-size:13px;line-height:1.4}
+.lesson-table th{min-width:150px}
+.lesson-table th:first-child,.lesson-table td:first-child{width:58px;text-align:center;background:#f1f5f9;font-weight:bold}
+.lesson-table td{width:230px}
+.lesson-table td:nth-child(2){width:130px}
+.scheme-table th{width:170px;min-width:170px}
+.scheme-table th:first-child,.scheme-table td:first-child{width:55px;min-width:55px}
+.scheme-table td{width:170px}
+.table-number{font-weight:bold;text-align:center;background:#f1f5f9;min-width:48px}
+.lesson-cell,.scheme-cell{display:block;width:100%;min-width:100%;margin:0;padding:10px;border:1px solid #aebdca;border-radius:5px;line-height:1.5;resize:vertical;background:#fff}
+.lesson-cell{min-height:145px}
+.lesson-time{min-height:48px}
+.scheme-cell{min-height:180px}
+.table-help{font-size:13px;color:#52677d;margin:6px 0}
+@media(max-width:480px){
+main{margin:8px auto;padding:8px}.card{padding:14px}.row{display:block}
+.lesson-scroll,.scheme-scroll{margin-left:0;margin-right:0}
+}
 </style>
 </head>
 <body>
@@ -100,12 +125,16 @@ const payload={...v,teacher_id:currentUser.id,file_path,status:'submitted'};cons
 }
 function lessonPage(){
 const stages=['Utangulizi','Kuendeleza ujenzi wa umahiri','Kubuni','Tathmini'];
-const rows=stages.map((x,i)=>`<tr><td>${x}</td><td><input name="stage_time_${i}" placeholder="Muda" required></td><td><textarea name="teaching_${i}" required></textarea></td><td><textarea name="learning_${i}" required></textarea></td><td><textarea name="criteria_${i}" required></textarea></td></tr>`).join('');
-const body=`<h4>VIPENGELE VYA MWANZO</h4>${field('Jina la shule','school_name')}${field('Jina la mwalimu','teacher_name')}${field('Somo','subject')}${selectField('Darasa','class_name',['Darasa la I','Darasa la II','Darasa la III','Darasa la IV','Darasa la V','Darasa la VI','Darasa la VII'])}${field('Tarehe','lesson_date','date')}${field('Muda','duration')}<h4>Idadi ya wanafunzi waliosajiliwa</h4><div class="row">${field('Wavulana','registered_boys','number')}${field('Wasichana','registered_girls','number')}${field('Jumla','registered_total','number')}</div><h4>Idadi ya wanafunzi waliohudhuria</h4><div class="row">${field('Wavulana','present_boys','number')}${field('Wasichana','present_girls','number')}${field('Jumla','present_total','number')}</div>${area('Umahiri Mkuu','main_competence')}${area('Umahiri Mahususi','specific_competence')}${area('Shughuli Mkuu','main_activity')}${area('Shughuli Mahususi','specific_activity')}${area('Zana za ufundishaji na ujifunzaji','teaching_aids')}${area('Rejea','reference_material')}<h4>MCHAKATO WA UJIFUNZAJI NA UFUNDISHAJI</h4><div style="overflow-x:auto"><table border="1" cellpadding="6" style="border-collapse:collapse;min-width:760px;width:100%"><thead><tr><th>HATUA</th><th>MUDA</th><th>SHUGHULI ZA UFUNDISHAJI</th><th>SHUGHULI ZA UJIFUNZAJI</th><th>VIGEZO VYA UPIMAJI</th></tr></thead><tbody>${rows}</tbody></table></div>${area('Maoni','teacher_comments',false)}<h4>Njia ya kuwasilisha</h4><select name="submission_method" required><option value="form">Kujaza ndani ya mfumo</option><option value="upload">Kupakia nyaraka</option></select><label>Faili la Word, Excel au PDF (kwa anayepakia)</label><input name="attachment" type="file" accept=".doc,.docx,.xls,.xlsx,.pdf">`;
+const rows=stages.map((x,i)=>`<tr><td class="table-number">${i+1}</td><td>${esc(x)}</td><td><textarea class="lesson-cell lesson-time" name="stage_time_${i}" placeholder="Muda" required></textarea></td><td><textarea class="lesson-cell" name="teaching_${i}" placeholder="Andika shughuli za ufundishaji" required></textarea></td><td><textarea class="lesson-cell" name="learning_${i}" placeholder="Andika shughuli za ujifunzaji" required></textarea></td><td><textarea class="lesson-cell" name="criteria_${i}" placeholder="Andika vigezo vya upimaji" required></textarea></td></tr>`).join('');
+const body=`<h4>VIPENGELE VYA MWANZO</h4>${field('Jina la shule','school_name')}${field('Jina la mwalimu','teacher_name')}${field('Somo','subject')}${selectField('Darasa','class_name',['Darasa la I','Darasa la II','Darasa la III','Darasa la IV','Darasa la V','Darasa la VI','Darasa la VII'])}${field('Tarehe','lesson_date','date')}${field('Muda','duration')}<h4>Idadi ya wanafunzi waliosajiliwa</h4><div class="row">${field('Wavulana','registered_boys','number')}${field('Wasichana','registered_girls','number')}${field('Jumla','registered_total','number')}</div><h4>Idadi ya wanafunzi waliohudhuria</h4><div class="row">${field('Wavulana','present_boys','number')}${field('Wasichana','present_girls','number')}${field('Jumla','present_total','number')}</div>${area('Umahiri Mkuu','main_competence')}${area('Umahiri Mahususi','specific_competence')}${area('Shughuli Mkuu','main_activity')}${area('Shughuli Mahususi','specific_activity')}${area('Zana za ufundishaji na ujifunzaji','teaching_aids')}${area('Rejea','reference_material')}<h4>MCHAKATO WA UJIFUNZAJI NA UFUNDISHAJI</h4><p class="table-help">Jedwali lina namba za safu na mistari. Telezesha kushoto au kulia kuona vipengele vyote.</p><div class="lesson-scroll"><table class="lesson-table"><thead><tr><th>Na.</th><th>HATUA</th><th>MUDA</th><th>SHUGHULI ZA UFUNDISHAJI</th><th>SHUGHULI ZA UJIFUNZAJI</th><th>VIGEZO VYA UPIMAJI</th></tr></thead><tbody>${rows}</tbody></table></div>${area('Maoni','teacher_comments',false)}<h4>Njia ya kuwasilisha</h4><select name="submission_method" required><option value="form">Kujaza ndani ya mfumo</option><option value="upload">Kupakia nyaraka</option></select><label>Faili la Word, Excel au PDF (kwa anayepakia)</label><input name="attachment" type="file" accept=".doc,.docx,.xls,.xlsx,.pdf">`;
 $('pageContent').innerHTML=formHtml('lessonForm',body);uploadChoice('lessonForm','zsl_lesson_plans','andalio');
 }
 function schemePage(){
-const body=`${field('Jina la mwalimu','teacher_name')}${field('Jina la shule','school_name')}${field('Somo','subject')}${selectField('Darasa','class_name',['Darasa la I','Darasa la II','Darasa la III','Darasa la IV','Darasa la V','Darasa la VI','Darasa la VII'])}${selectField('Muhula','term',['Muhula wa I','Muhula wa II'])}${field('Mwaka','academic_year','number')}<h4>AZIMIO LA SOMO — JAZA KILA SAFU KWA KIPENGELE HUSIKA</h4><div style="overflow-x:auto"><table border="1" cellpadding="6" style="border-collapse:collapse;min-width:1150px;width:100%"><thead><tr><th>Umahiri Mkuu</th><th>Umahiri Mahususi</th><th>Shughuli za ufundishaji na ujifunzaji</th><th>Shughuli ndogondogo za kutendwa na wanafunzi</th><th>Mwezi</th><th>Wiki</th><th>Vipindi</th><th>Mbinu za ufundishaji na ujifunzaji</th><th>Zana za ufundishaji na ujifunzaji</th><th>Zana za upimaji</th><th>Rejea</th><th>Maoni</th></tr></thead><tbody><tr>${['main_competence','specific_competence','teaching_learning_activities','student_tasks','month','week','periods_text','methods','teaching_aids','assessment_tools','references_text','comments'].map((n,i)=>`<td><textarea name="${n}" ${i<11?'required':''}></textarea></td>`).join('')}</tr></tbody></table></div><h4>Njia ya kuwasilisha</h4><select name="submission_method" required><option value="form">Kujaza ndani ya mfumo</option><option value="upload">Kupakia nyaraka</option></select><label>Faili la Word, Excel au PDF (kwa anayepakia)</label><input name="attachment" type="file" accept=".doc,.docx,.xls,.xlsx,.pdf">`;
+const columns=['Umahiri Mkuu','Umahiri Mahususi','Shughuli za ufundishaji na ujifunzaji','Shughuli ndogondogo za kutendwa na wanafunzi','Mwezi','Wiki','Vipindi','Mbinu za ufundishaji na ujifunzaji','Zana za ufundishaji na ujifunzaji','Zana za upimaji','Rejea','Maoni'];
+const names=['main_competence','specific_competence','teaching_learning_activities','student_tasks','month','week','periods_text','methods','teaching_aids','assessment_tools','references_text','comments'];
+const headers=columns.map((label,i)=>`<th>${i+1}. ${label}</th>`).join('');
+const cells=names.map((name,i)=>`<td><textarea class="scheme-cell" name="${name}" placeholder="Andika ${esc(columns[i])}" ${i<11?'required':''}></textarea></td>`).join('');
+const body=`${field('Jina la mwalimu','teacher_name')}${field('Jina la shule','school_name')}${field('Somo','subject')}${selectField('Darasa','class_name',['Darasa la I','Darasa la II','Darasa la III','Darasa la IV','Darasa la V','Darasa la VI','Darasa la VII'])}${selectField('Muhula','term',['Muhula wa I','Muhula wa II'])}${field('Mwaka','academic_year','number')}<h4>AZIMIO LA SOMO — JAZA KILA SAFU KWA KIPENGELE HUSIKA</h4><p class="table-help">Namba zinaonyesha kila safu (Column). Mstari wa 1 ni sehemu ya kujaza azimio. Telezesha jedwali kushoto au kulia kuona safu zote 12.</p><div class="scheme-scroll"><table class="scheme-table"><thead><tr><th>Na.</th>${headers}</tr></thead><tbody><tr><td class="table-number">1</td>${cells}</tr></tbody></table></div><h4>Njia ya kuwasilisha</h4><select name="submission_method" required><option value="form">Kujaza ndani ya mfumo</option><option value="upload">Kupakia nyaraka</option></select><label>Faili la Word, Excel au PDF (kwa anayepakia)</label><input name="attachment" type="file" accept=".doc,.docx,.xls,.xlsx,.pdf">`;
 $('pageContent').innerHTML=formHtml('schemeForm',body);uploadChoice('schemeForm','zsl_schemes_of_work','azimio');
 }
 function attendancePage(){$('pageContent').innerHTML=formHtml('attendanceForm',field('Jina la mwalimu','teacher_name')+field('Tarehe','attendance_date','date')+selectField('Hali ya mahudhurio','attendance_status',['Yupo kazini','Ruhusa','Likizo','Hajafika'])+area('Maelezo','notes',false));submitForm('attendanceForm','zsl_teacher_attendance',v=>({...v,teacher_id:currentUser.id}));}
@@ -171,7 +200,6 @@ f.onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(
 }
 async function subjectsPage(){
 $('pageContent').innerHTML='<p class="muted">Hapa unaona masomo, madarasa na vipindi ulivyopangiwa na Mkuu wa Shule.</p><div id="subjectsTable">Inapakia masomo yako...</div>';
-/* Huunganisha matokeo ya rekodi zote zenye email hiyo ili rekodi za zamani zilizojirudia zisizuie mwalimu kuona masomo. */
 const {data:teachers,error:tErr}=await db.from('zsl_teachers').select('id,full_name').ilike('email',currentUser.email);
 if(tErr){$('subjectsTable').textContent='Imeshindikana kutambua taarifa zako: '+tErr.message;return;}
 if(!teachers||!teachers.length){$('subjectsTable').textContent='Akaunti yako bado haijaunganishwa na usajili wa walimu. Wasiliana na Mkuu wa Shule ahakiki barua pepe yako.';return;}
