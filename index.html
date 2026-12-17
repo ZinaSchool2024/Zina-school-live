@@ -60,7 +60,8 @@ const $ = id => document.getElementById(id);
 let currentUser = null, currentRole = 'teacher', currentProfile = null;
 
 const modules = [
-  {id:'teachers', title:'Usimamizi wa walimu', roles:['headteacher']},
+  {id:'teachers', title:'Usajili wa walimu', roles:['headteacher']},
+  {id:'workload', title:'Jedwali la masomo', roles:['headteacher']},
   {id:'lesson', title:'Andalio la somo', roles:['teacher','headteacher']},
   {id:'scheme', title:'Azimio la somo', roles:['teacher','headteacher']},
   {id:'attendance', title:'Mahudhurio ya walimu', roles:['teacher','headteacher']},
@@ -89,6 +90,7 @@ function showModule(id){
  $('pageMsg').classList.add('hidden'); $('pageContent').innerHTML=''; 
  const m=modules.find(x=>x.id===id); $('pageTitle').textContent=m.title;
  if(id==='teachers') return teachersPage();
+ if(id==='workload') return workloadPage();
  if(id==='lesson') return lessonPage();
  if(id==='scheme') return schemePage();
  if(id==='attendance') return attendancePage();
@@ -209,55 +211,49 @@ function attendancePage(){
  submitForm('attendanceForm','zsl_teacher_attendance',v=>({...v,teacher_id:currentUser.id}));
 }
 async function teachersPage(){
- $('pageContent').innerHTML='<p class="muted">Usimamizi wa walimu na upangaji wa masomo pamoja na vipindi vya kila wiki.</p><div id="teachersList">Inapakia...</div><hr><h4>JEDWALI LA MASOMO NA VIPINDI KWA MWALIMU</h4><div id="workloadFormArea">Inapakia walimu...</div><div id="workloadList">Inapakia jedwali...</div>';
- const [{data:profiles,error:tErr},{data:workloads,error:wErr},{data:schoolTeachers,error:stErr},{data:plans,error:pErr},{data:reviews,error:rErr}]=await Promise.all([
-  db.from('profiles').select('id,full_name,email,role').order('full_name'),
-  db.from('zsl_teacher_subjects').select('id,teacher_id,subject,periods_per_week').order('subject'),
-  db.from('zsl_teachers').select('id,full_name,email').order('full_name'),
-  db.from('zsl_lesson_plans').select('id,teacher_id'),
-  db.from('zsl_reviews').select('record_id,table_name,decision')
- ]);
- if(tErr){$('teachersList').textContent='Imeshindikana kuona akaunti za walimu: '+tErr.message;return;}
- const teachers=(profiles||[]).filter(t=>String(t.role||'').toLowerCase()==='teacher');
- $('teachersList').innerHTML=(schoolTeachers||[]).map(t=>`<div class="item"><strong>${esc(t.full_name)}</strong>${esc(t.email||'')}</div>`).join('')||'Bado hakuna taarifa za walimu kwenye orodha ya shule.';
- $('teachersList').innerHTML+=`<h4>ONGEZA TAARIFA YA MWALIMU</h4><div id="teacherForm"><label>Jina kamili la mwalimu *</label><input id="newTeacherName" type="text" required placeholder="Jina kamili la mwalimu"><label>Barua pepe</label><input id="newTeacherEmail" type="email" placeholder="Barua pepe"><button id="addTeacherBtn" type="button">ONGEZA MWALIMU</button></div>`;
- const addTeacherBtn=$('addTeacherBtn');
- addTeacherBtn.onclick=async e=>{
-  e.preventDefault();
-  if(addTeacherBtn.disabled) return;
+ $('pageContent').innerHTML='<p class="muted">Sajili na simamia taarifa za walimu wa shule. Sehemu hii ni tofauti na upangaji wa masomo.</p><div id="teachersList">Inapakia walimu...</div><hr><h4>ONGEZA TAARIFA YA MWALIMU</h4><div id="teacherForm"><label>Jina kamili la mwalimu *</label><input id="newTeacherName" type="text" required placeholder="Jina kamili la mwalimu"><label>Barua pepe</label><input id="newTeacherEmail" type="email" placeholder="Barua pepe"><button id="addTeacherBtn" type="button">ONGEZA MWALIMU</button></div>';
+ const list=$('teachersList');
+ const {data:schoolTeachers,error}=await db.from('zsl_teachers').select('id,full_name,email').order('full_name');
+ if(error){list.textContent='Imeshindikana kupakia orodha ya walimu: '+error.message;return;}
+ const render=()=>{list.innerHTML=(schoolTeachers||[]).map(t=>`<div class="item"><strong>${esc(t.full_name)}</strong>${esc(t.email||'')}</div>`).join('')||'Bado hakuna mwalimu aliyesajiliwa.';};
+ render();
+ const btn=$('addTeacherBtn');
+ btn.onclick=async()=>{
   const fullName=$('newTeacherName').value.trim();
   const email=$('newTeacherEmail').value.trim();
   if(!fullName){message('Tafadhali jaza jina kamili la mwalimu.');$('newTeacherName').focus();return;}
-  addTeacherBtn.disabled=true;
-  addTeacherBtn.textContent='INAHIFADHI...';
+  btn.disabled=true;btn.textContent='INAHIFADHI...';
   try{
    const {data:sessionData,error:sessionError}=await db.auth.getSession();
-   const activeSession=sessionData?.session;
    if(sessionError) throw sessionError;
-   if(!activeSession?.user){message('Kikao cha kuingia hakipo. Tafadhali ingia tena.');return;}
-   const payload={full_name:fullName,email:email||null};
-   const {error}=await db.from('zsl_teachers').insert(payload);
-   if(error){message('Mwalimu hajaongezwa: '+error.message);return;}
-   $('newTeacherName').value='';$('newTeacherEmail').value='';
-   message('Taarifa ya mwalimu imeongezwa kikamilifu.');
-   await teachersPage();
-  }catch(err){
-   message('Hitilafu wakati wa kuongeza mwalimu: '+(err?.message||String(err)));
-  }finally{
-   addTeacherBtn.disabled=false;
-   addTeacherBtn.textContent='ONGEZA MWALIMU';
-  }
+   if(!sessionData?.session?.user){message('Kikao cha kuingia hakipo. Ingia tena kisha ujaribu.');return;}
+   const {data:added,error:insertError}=await db.from('zsl_teachers').insert({full_name:fullName,email:email||null}).select('id,full_name,email').single();
+   if(insertError) throw insertError;
+   schoolTeachers.push(added);render();$('newTeacherName').value='';$('newTeacherEmail').value='';
+   message('Mwalimu ameongezwa kikamilifu.');
+  }catch(err){message('Mwalimu hajaongezwa: '+(err?.message||String(err)));}
+  finally{btn.disabled=false;btn.textContent='ONGEZA MWALIMU';}
  };
- const opts=(teachers||[]).map(t=>`<option value="${esc(t.id)}">${esc(t.full_name||t.email||t.id)}</option>`).join('');
- $('workloadFormArea').innerHTML=teachers?.length?`<form id="workloadForm"><label>Mwalimu *</label><select name="teacher_id" required><option value="">Chagua mwalimu</option>${opts}</select><label>Somo *</label><input name="subject" required placeholder="Mfano: Hisabati"><label>Idadi ya vipindi kwa wiki *</label><input name="periods_per_week" type="number" min="1" step="1" required><button type="submit">HIFADHI SOMO NA VIPINDI</button></form>`:'<div class="item">Ongeza akaunti za walimu kwanza ili kuwapangia masomo.</div>';
- if(wErr||pErr||rErr){$('workloadList').textContent='Imeshindikana kupakia hesabu za jedwali: '+(wErr?.message||pErr?.message||rErr?.message);return;}
+}
+
+async function workloadPage(){
+ $('pageContent').innerHTML='<p class="muted">Panga masomo na idadi ya vipindi kwa wiki kwa kila mwalimu. Usajili wa mwalimu unafanyika sehemu yake tofauti.</p><div id="workloadFormArea">Inapakia walimu...</div><div id="workloadList">Inapakia jedwali...</div>';
+ const [{data:profiles,error:tErr},{data:workloads,error:wErr},{data:plans,error:pErr},{data:reviews,error:rErr}]=await Promise.all([
+  db.from('profiles').select('id,full_name,email,role').order('full_name'),
+  db.from('zsl_teacher_subjects').select('id,teacher_id,subject,periods_per_week').order('subject'),
+  db.from('zsl_lesson_plans').select('id,teacher_id'),
+  db.from('zsl_reviews').select('record_id,table_name,decision')
+ ]);
+ if(tErr){$('workloadFormArea').textContent='Imeshindikana kupakia akaunti za walimu: '+tErr.message;return;}
+ const teachers=(profiles||[]).filter(t=>String(t.role||'').toLowerCase()==='teacher');
+ const opts=teachers.map(t=>`<option value="${esc(t.id)}">${esc(t.full_name||t.email||t.id)}</option>`).join('');
+ $('workloadFormArea').innerHTML=teachers.length?`<form id="workloadForm"><label>Mwalimu *</label><select name="teacher_id" required><option value="">Chagua mwalimu</option>${opts}</select><label>Somo *</label><input name="subject" required placeholder="Mfano: Hisabati"><label>Idadi ya vipindi kwa wiki *</label><input name="periods_per_week" type="number" min="1" step="1" required><button type="submit">HIFADHI SOMO NA VIPINDI</button></form>`:'<div class="item">Hakuna akaunti ya mwalimu yenye nafasi ya Mwalimu. Akaunti ya kuingia hutengenezwa tofauti na taarifa za usajili wa shule.</div>';
+ if(wErr||pErr||rErr){$('workloadList').textContent='Imeshindikana kupakia jedwali: '+(wErr?.message||pErr?.message||rErr?.message);return;}
  const approvedIds=new Set((reviews||[]).filter(r=>r.table_name==='zsl_lesson_plans'&&r.decision==='approved').map(r=>String(r.record_id)));
  const approvedByTeacher={};(plans||[]).forEach(p=>{if(approvedIds.has(String(p.id)))approvedByTeacher[p.teacher_id]=(approvedByTeacher[p.teacher_id]||0)+1;});
- const names=Object.fromEntries((teachers||[]).map(t=>[t.id,t.full_name||t.email||'Mwalimu']));
- const sums={};(workloads||[]).forEach(w=>sums[w.teacher_id]=(sums[w.teacher_id]||0)+Number(w.periods_per_week||0));
- $('workloadList').innerHTML=(teachers||[]).map(t=>{const rows=(workloads||[]).filter(w=>w.teacher_id===t.id);const total=sums[t.id]||0;const annual=total*194/5;const approved=approvedByTeacher[t.id]||0;const pct=annual>0?Math.min(100,approved/annual*100):0;return `<div class="item"><strong>${esc(names[t.id])}</strong>${rows.map(w=>`<div>${esc(w.subject)}: ${esc(w.periods_per_week)} vipindi kwa wiki</div>`).join('')||'<div class="muted">Bado hakuna somo lililopangwa.</div>'}<hr><strong>Jumla: ${total} vipindi kwa wiki</strong><div>Vipindi vinavyotarajiwa kwa mwaka (siku 194): ${annual.toFixed(2)}</div><div>Maandalio yaliyoidhinishwa: ${approved}</div><strong>Asilimia ya Maandalio: ${pct.toFixed(2)}%</strong></div>`;}).join('')||'Hakuna walimu.';
- const f=$('workloadForm');if(f)f.onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(f));const {error}=await db.from('zsl_teacher_subjects').insert({teacher_id:v.teacher_id,subject:v.subject.trim(),periods_per_week:Number(v.periods_per_week),created_by:currentUser.id});if(error){message('Somo halijahifadhiwa: '+error.message);return;}message('Somo na idadi ya vipindi vimehifadhiwa.');teachersPage();};
- $('pageContent').innerHTML+='<p class="muted">Hesabu ya mwaka: jumla ya vipindi kwa wiki × 194 ÷ 5. Mfumo utatumia jumla hii kama lengo la Maandalio ya mwalimu.</p>';
+ const rows=(workloads||[]).map(w=>{const t=teachers.find(x=>x.id===w.teacher_id);return `<div class="item"><strong>${esc(w.subject)}</strong>${esc(t?.full_name||t?.email||'Mwalimu')}<div>${esc(w.periods_per_week)} vipindi kwa wiki</div></div>`;}).join('');
+ $('workloadList').innerHTML=rows||'<div class="item">Bado hakuna masomo yaliyopangwa.</div>';
+ const f=$('workloadForm');if(f)f.onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(f));const b=f.querySelector('button');b.disabled=true;b.textContent='INAHIFADHI...';try{const {error}=await db.from('zsl_teacher_subjects').insert({teacher_id:v.teacher_id,subject:v.subject.trim(),periods_per_week:Number(v.periods_per_week),created_by:currentUser.id});if(error)throw error;message('Somo na idadi ya vipindi vimehifadhiwa.');await workloadPage();}catch(err){message('Somo halijahifadhiwa: '+(err?.message||String(err)));}finally{b.disabled=false;b.textContent='HIFADHI SOMO NA VIPINDI';}};
 }
 
 async function subjectsPage(){
