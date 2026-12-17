@@ -64,6 +64,7 @@ const modules = [
   {id:'lesson', title:'Andalio la somo', roles:['teacher','headteacher']},
   {id:'scheme', title:'Azimio la somo', roles:['teacher','headteacher']},
   {id:'attendance', title:'Mahudhurio ya walimu', roles:['teacher','headteacher']},
+  {id:'subjects', title:'Jedwali la masomo na walimu', roles:['teacher']},
   {id:'review', title:'Ukaguzi na ripoti', roles:['headteacher']}
 ];
 
@@ -91,6 +92,7 @@ function showModule(id){
  if(id==='lesson') return lessonPage();
  if(id==='scheme') return schemePage();
  if(id==='attendance') return attendancePage();
+ if(id==='subjects') return subjectsPage();
  if(id==='review') return reviewPage();
 }
 function buildMenu(){
@@ -231,6 +233,15 @@ async function teachersPage(){
  const f=$('workloadForm');if(f)f.onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(f));const {error}=await db.from('zsl_teacher_subjects').insert({teacher_id:v.teacher_id,subject:v.subject.trim(),periods_per_week:Number(v.periods_per_week),created_by:currentUser.id});if(error){message('Somo halijahifadhiwa: '+error.message);return;}message('Somo na idadi ya vipindi vimehifadhiwa.');teachersPage();};
  $('pageContent').innerHTML+='<p class="muted">Hesabu ya mwaka: jumla ya vipindi kwa wiki × 194 ÷ 5. Mfumo utatumia jumla hii kama lengo la Maandalio ya mwalimu.</p>';
 }
+
+async function subjectsPage(){
+ $('pageContent').innerHTML='<p class="muted">Orodha ya masomo yote yaliyopangwa na walimu wanaoyafundisha.</p><div id="subjectsTable">Inapakia masomo...</div>';
+ const {data:workloads,error:wErr}=await db.from('zsl_subject_teacher_directory').select('subject,teacher_name,periods_per_week').order('subject');
+ if(wErr){$('subjectsTable').textContent='Imeshindikana kupakia jedwali: '+wErr.message;return;}
+ const rows=(workloads||[]).map((w,i)=>`<tr><td>${i+1}</td><td>${esc(w.subject)}</td><td>${esc(w.teacher_name||'Mwalimu')}</td><td>${esc(w.periods_per_week)}</td></tr>`).join('');
+ $('subjectsTable').innerHTML=rows?`<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:left;padding:9px;border-bottom:1px solid #ccd">Na.</th><th style="text-align:left;padding:9px;border-bottom:1px solid #ccd">Somo</th><th style="text-align:left;padding:9px;border-bottom:1px solid #ccd">Mwalimu</th><th style="text-align:left;padding:9px;border-bottom:1px solid #ccd">Vipindi kwa wiki</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="item">Bado hakuna masomo yaliyosajiliwa na Mkuu wa Shule.</div>';
+}
+
 async function reviewPage(){
  $('pageContent').innerHTML='<p class="muted">Fungua kila kazi ili uikague. Baada ya kuidhinisha, tia saini na muhuri wa mfumo kisha hifadhi kwenye ripoti.</p><div id="reviewList">Inapakia taarifa...</div><h3>RIPOTI ZA KAZI ZILIZOKAGULIWA</h3><div id="reportList">Inapakia ripoti...</div>';
  const tables=[['Andalio la somo','zsl_lesson_plans'],['Azimio la somo','zsl_schemes_of_work'],['Mahudhurio','zsl_teacher_attendance']];
