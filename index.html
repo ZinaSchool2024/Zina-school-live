@@ -220,30 +220,32 @@ async function teachersPage(){
  if(tErr){$('teachersList').textContent='Imeshindikana kuona akaunti za walimu: '+tErr.message;return;}
  const teachers=(profiles||[]).filter(t=>String(t.role||'').toLowerCase()==='teacher');
  $('teachersList').innerHTML=(schoolTeachers||[]).map(t=>`<div class="item"><strong>${esc(t.full_name)}</strong>${esc(t.email||'')}</div>`).join('')||'Bado hakuna taarifa za walimu kwenye orodha ya shule.';
- $('teachersList').innerHTML+=`<h4>ONGEZA TAARIFA YA MWALIMU</h4>${formHtml('teacherForm',field('Jina kamili la mwalimu','full_name')+field('Barua pepe','email','email',false),'ONGEZA MWALIMU')}`;
- const tf=$('teacherForm');
- tf.onsubmit=async e=>{
+ $('teachersList').innerHTML+=`<h4>ONGEZA TAARIFA YA MWALIMU</h4><div id="teacherForm"><label>Jina kamili la mwalimu *</label><input id="newTeacherName" type="text" required placeholder="Jina kamili la mwalimu"><label>Barua pepe</label><input id="newTeacherEmail" type="email" placeholder="Barua pepe"><button id="addTeacherBtn" type="button">ONGEZA MWALIMU</button></div>`;
+ const addTeacherBtn=$('addTeacherBtn');
+ addTeacherBtn.onclick=async e=>{
   e.preventDefault();
-  const btn=tf.querySelector('button[type=submit]');
-  if(btn){btn.disabled=true;btn.textContent='INAHIFADHI...';}
+  if(addTeacherBtn.disabled) return;
+  const fullName=$('newTeacherName').value.trim();
+  const email=$('newTeacherEmail').value.trim();
+  if(!fullName){message('Tafadhali jaza jina kamili la mwalimu.');$('newTeacherName').focus();return;}
+  addTeacherBtn.disabled=true;
+  addTeacherBtn.textContent='INAHIFADHI...';
   try{
    const {data:sessionData,error:sessionError}=await db.auth.getSession();
    const activeSession=sessionData?.session;
-   if(sessionError||!activeSession?.user){
-    message('Kikao cha kuingia hakipo tena. Hakuna mwalimu aliyehifadhiwa. Ingia tena kisha ujaribu.');
-    return;
-   }
-   const v=Object.fromEntries(new FormData(tf));
-   v.full_name=String(v.full_name||'').trim();
-   v.email=String(v.email||'').trim();
-   const {error}=await db.from('zsl_teachers').insert(v);
+   if(sessionError) throw sessionError;
+   if(!activeSession?.user){message('Kikao cha kuingia hakipo. Tafadhali ingia tena.');return;}
+   const payload={full_name:fullName,email:email||null};
+   const {error}=await db.from('zsl_teachers').insert(payload);
    if(error){message('Mwalimu hajaongezwa: '+error.message);return;}
+   $('newTeacherName').value='';$('newTeacherEmail').value='';
    message('Taarifa ya mwalimu imeongezwa kikamilifu.');
    await teachersPage();
   }catch(err){
    message('Hitilafu wakati wa kuongeza mwalimu: '+(err?.message||String(err)));
   }finally{
-   if(btn){btn.disabled=false;btn.textContent='ONGEZA MWALIMU';}
+   addTeacherBtn.disabled=false;
+   addTeacherBtn.textContent='ONGEZA MWALIMU';
   }
  };
  const opts=(teachers||[]).map(t=>`<option value="${esc(t.id)}">${esc(t.full_name||t.email||t.id)}</option>`).join('');
